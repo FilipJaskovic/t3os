@@ -74,9 +74,9 @@ vm=
 trap '[[ -z $vm ]] || kill $vm 2>/dev/null || true; block_time -D 2>/dev/null || true' EXIT
 block_time -I
 
-qemu-img create -q -f qcow2 "$work/disk.qcow2" 256G
+qemu-img create -q -f qcow2 "$work/disk.qcow2" "${VM_DISK:-256G}"
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
-qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 6 -m "${VM_MEMORY:-10G}" -display none \
+qemu-system-x86_64 -enable-kvm -machine q35 -cpu "${VM_CPU:-host}" -smp "${VM_SMP:-6}" -m "${VM_MEMORY:-10G}" -display none \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file="$work/vars.fd" \
   -drive if=none,id=disk,format=qcow2,discard=unmap,file="$work/disk.qcow2" \
@@ -183,7 +183,7 @@ box 'set -e
   echo x >~/.cache/probe
   for d in ~/Code ~/.t3/worktrees; do ln ~/.cache/probe $d/probe; done
   cp --reflink=always ~/.cache/probe ~/Code/probe2
-  test "$(stat -c %d ~/.t3/userdata)" != "$(stat -c %d ~)"
+  test -n "'"${VM_SMALL_DISK:-}"'" || test "$(stat -c %d ~/.t3/userdata)" != "$(stat -c %d ~)"
   cp --reflink=always ~/.t3/userdata/settings.json ~/.t3/runtime/probe
   rm ~/.cache/probe ~/Code/probe ~/Code/probe2 ~/.t3/worktrees/probe ~/.t3/runtime/probe' || fail "wrong storage layout"
 
@@ -234,3 +234,5 @@ box 'T3OS_RELEASES_URL=http://127.0.0.1:9 t3os guide catches' | grep MT7925 >/de
 box 't3os feedback bug --area other --expected "a draft" --actual "on $(hostname) in $HOME/x" | tee /dev/stderr | grep -q "Nothing was sent" &&
   ! grep -rqE "t3os-vm|/home/tester" ~/.local/state/t3os/feedback' || fail "t3os feedback does not make a masked draft"
 echo "vm-install: PASS"
+echo "== measure"
+box 'bash -s' <"$root/tests/measure.sh" 2>&1 | tee "$work/measure.log" || true
